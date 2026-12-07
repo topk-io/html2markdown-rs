@@ -99,6 +99,7 @@ void main() {
       expect(opts.quote, equals('"'));
       expect(opts.fences, isTrue);
       expect(opts.resourceLink, isFalse);
+      expect(opts.tablePipeAlign, isTrue);
     });
 
     test('conversion options', () {

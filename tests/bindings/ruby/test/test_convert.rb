@@ -80,6 +80,7 @@ class TestDefaultOptions < Minitest::Test
     assert_equal '"', opts.quote
     assert_equal true, opts.fences
     assert_equal false, opts.resource_link
+    assert_equal true, opts.table_pipe_align
   end
 
   def test_conversion_options
@@ -129,6 +130,7 @@ class TestErrorHandling < Minitest::Test
       quote: defaults.quote,
       fences: defaults.fences,
       resource_link: defaults.resource_link,
+      table_pipe_align: defaults.table_pipe_align,
       **overrides
     )
     opts = Html2markdownUniffi.default_options

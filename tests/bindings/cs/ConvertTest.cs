@@ -108,6 +108,7 @@ public class DefaultOptionsTest
         Assert.Equal("\"", opts.quote);
         Assert.True(opts.fences);
         Assert.False(opts.resourceLink);
+        Assert.True(opts.tablePipeAlign);
     }
 
     [Fact]

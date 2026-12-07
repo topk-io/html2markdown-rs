@@ -51,6 +51,7 @@ pub struct StringifyOptions {
     pub quote: char,
     pub fences: bool,
     pub resource_link: bool,
+    pub table_pipe_align: bool,
 }
 
 impl Default for StringifyOptions {
@@ -71,6 +72,7 @@ impl Default for StringifyOptions {
             quote: '"',
             fences: true,
             resource_link: false,
+            table_pipe_align: true,
         }
     }
 }

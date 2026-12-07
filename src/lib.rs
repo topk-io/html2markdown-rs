@@ -220,6 +220,12 @@ impl Options {
         self
     }
 
+    /// Set whether to pad table cells to align the pipes. Default: `true`.
+    pub fn with_table_pipe_align(mut self, align: bool) -> Self {
+        self.stringify.table_pipe_align = align;
+        self
+    }
+
     /// Set whether to preserve newlines in whitespace normalization.
     pub fn with_newlines(mut self, newlines: bool) -> Self {
         self.newlines = newlines;
@@ -314,6 +320,32 @@ mod tests {
         assert_eq!(options.stringify.bullet, '*');
         assert_eq!(options.stringify.emphasis, '*');
         assert_eq!(options.stringify.fence, '`');
+        assert!(options.stringify.table_pipe_align);
         assert!(!options.newlines);
+    }
+
+    const TABLE: &str = "<table><thead><tr><th>Name</th><th align=\"left\">L</th>\
+        <th align=\"center\">C</th><th align=\"right\">R</th></tr></thead>\
+        <tbody><tr><td>a much longer cell</td><td>x</td><td>y</td><td>z</td></tr></tbody></table>";
+
+    #[test]
+    fn test_table_pipe_align() {
+        assert_eq!(
+            convert(TABLE),
+            "| Name               | L  |  C  |  R |\n\
+             | ------------------ | :- | :-: | -: |\n\
+             | a much longer cell | x  |  y  |  z |\n"
+        );
+    }
+
+    #[test]
+    fn test_table_without_pipe_align() {
+        let options = Options::new().with_table_pipe_align(false);
+        assert_eq!(
+            convert_with(TABLE, &options),
+            "| Name | L | C | R |\n\
+             | - | :- | :-: | -: |\n\
+             | a much longer cell | x | y | z |\n"
+        );
     }
 }

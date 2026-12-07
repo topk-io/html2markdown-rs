@@ -30,6 +30,7 @@ def test_default_stringify_options():
     assert opts.quote == '"'
     assert opts.fences is True
     assert opts.resource_link is False
+    assert opts.table_pipe_align is True
 
 
 def test_default_options():

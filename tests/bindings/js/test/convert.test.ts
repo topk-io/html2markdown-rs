@@ -90,6 +90,7 @@ describe('defaultOptions', () => {
     expect(opts.quote).toBe('"');
     expect(opts.fences).toBe(true);
     expect(opts.resourceLink).toBe(false);
+    expect(opts.tablePipeAlign).toBe(true);
   });
 
   it('conversion options', () => {

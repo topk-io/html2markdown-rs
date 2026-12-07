@@ -658,10 +658,16 @@ fn handle_table(state: &mut State, node: &mdast::Table) -> String {
         return String::new();
     }
 
-    // Determine column count and widths.
+    // Column widths, at least the delimiter cell's. 0 (no padding) without pipe alignment.
     let col_count = rows.iter().map(|r| r.len()).max().unwrap_or(0);
-    let mut col_widths = vec![1usize; col_count]; // minimum 1
-    for row in &rows {
+    let align_pipes = state.options.table_pipe_align;
+    let mut col_widths: Vec<usize> = (0..col_count)
+        .map(|i| match align_pipes {
+            true => separator_min_width(node.align.get(i).copied().flatten()),
+            false => 0,
+        })
+        .collect();
+    for row in rows.iter().filter(|_| align_pipes) {
         for (i, cell) in row.iter().enumerate() {
             if i < col_count {
                 // Measures escaped string length — sequences like \| count as 2 chars
@@ -739,8 +745,19 @@ fn pad_cell(content: &str, width: usize, align: Option<crate::mdast::AlignKind>)
     }
 }
 
+/// Width of the shortest valid delimiter cell: one `-` plus colons.
+fn separator_min_width(align: Option<crate::mdast::AlignKind>) -> usize {
+    use crate::mdast::AlignKind;
+    match align {
+        Some(AlignKind::Center) => 3,
+        Some(AlignKind::Left | AlignKind::Right) => 2,
+        None => 1,
+    }
+}
+
 fn format_separator(width: usize, align: Option<crate::mdast::AlignKind>) -> String {
     use crate::mdast::AlignKind;
+    let width = width.max(separator_min_width(align));
     match align {
         Some(AlignKind::Left) => {
             // Minimum: :- (2 chars). Extra dashes fill up to width.
