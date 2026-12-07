@@ -85,6 +85,7 @@ final class ConvertTests: XCTestCase {
         XCTAssertEqual(opts.quote, "\"")
         XCTAssertTrue(opts.fences)
         XCTAssertFalse(opts.resourceLink)
+        XCTAssertTrue(opts.tablePipeAlign)
     }
 
     func testDefaultOptions() {

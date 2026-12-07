@@ -66,6 +66,8 @@ pub struct StringifyOptions {
     pub fences: bool,
     /// Whether to always use resource links (never autolinks).
     pub resource_link: bool,
+    /// Whether to pad table cells to align the pipes.
+    pub table_pipe_align: bool,
 }
 
 /// Conversion options.
@@ -103,6 +105,7 @@ pub fn default_stringify_options() -> StringifyOptions {
         quote: d.quote.to_string(),
         fences: d.fences,
         resource_link: d.resource_link,
+        table_pipe_align: d.table_pipe_align,
     }
 }
 
@@ -200,6 +203,7 @@ fn to_core_stringify_options(
         quote: parse_char(&opts.quote, "quote", &['"', '\''])?,
         fences: opts.fences,
         resource_link: opts.resource_link,
+        table_pipe_align: opts.table_pipe_align,
     })
 }
 

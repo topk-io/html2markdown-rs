@@ -51,6 +51,9 @@ pub struct StringifyOptions {
     pub quote: char,
     pub fences: bool,
     pub resource_link: bool,
+    /// Whether to pad table cells to align the pipes (mdast-util-gfm-table `tablePipeAlign`).
+    /// When false, cells are unpadded and delimiters minimal (`-`, `:-`, `-:`, `:-:`).
+    pub table_pipe_align: bool,
 }
 
 impl Default for StringifyOptions {
@@ -71,6 +74,7 @@ impl Default for StringifyOptions {
             quote: '"',
             fences: true,
             resource_link: false,
+            table_pipe_align: true,
         }
     }
 }

@@ -88,6 +88,7 @@ class ConvertTest {
             assertEquals("\"", opts.quote)
             assertTrue(opts.fences)
             assertFalse(opts.resourceLink)
+            assertTrue(opts.tablePipeAlign)
         }
 
         @Test fun `conversion options`() {
