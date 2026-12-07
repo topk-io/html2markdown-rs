@@ -5,7 +5,7 @@
 use std::borrow::Cow;
 
 use super::State;
-use crate::mdast::{self, Node};
+use crate::mdast::{self, AlignKind, Node};
 
 /// Dispatch to the appropriate handler for a node.
 pub(crate) fn handle(state: &mut State, node: &Node) -> String {
@@ -706,7 +706,7 @@ fn format_row(
     cells: &[String],
     widths: &[usize],
     col_count: usize,
-    aligns: &[Option<crate::mdast::AlignKind>],
+    aligns: &[Option<AlignKind>],
 ) -> String {
     let padded: Vec<String> = (0..col_count)
         .map(|i| {
@@ -719,8 +719,7 @@ fn format_row(
     format!("| {} |", padded.join(" | "))
 }
 
-fn pad_cell(content: &str, width: usize, align: Option<crate::mdast::AlignKind>) -> String {
-    use crate::mdast::AlignKind;
+fn pad_cell(content: &str, width: usize, align: Option<AlignKind>) -> String {
     let len = content.chars().count();
     let padding = width.saturating_sub(len);
     match align {
@@ -746,8 +745,7 @@ fn pad_cell(content: &str, width: usize, align: Option<crate::mdast::AlignKind>)
 }
 
 /// Width of the shortest valid delimiter cell: one `-` plus colons.
-fn separator_min_width(align: Option<crate::mdast::AlignKind>) -> usize {
-    use crate::mdast::AlignKind;
+fn separator_min_width(align: Option<AlignKind>) -> usize {
     match align {
         Some(AlignKind::Center) => 3,
         Some(AlignKind::Left | AlignKind::Right) => 2,
@@ -755,8 +753,7 @@ fn separator_min_width(align: Option<crate::mdast::AlignKind>) -> usize {
     }
 }
 
-fn format_separator(width: usize, align: Option<crate::mdast::AlignKind>) -> String {
-    use crate::mdast::AlignKind;
+fn format_separator(width: usize, align: Option<AlignKind>) -> String {
     let width = width.max(separator_min_width(align));
     match align {
         Some(AlignKind::Left) => {
