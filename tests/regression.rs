@@ -331,3 +331,16 @@ fn deep_nesting_no_stack_overflow() {
         "shallow content should survive depth limit: {md:?}"
     );
 }
+
+#[test]
+fn huge_colspan_is_clamped() {
+    let md = html2markdown::convert(
+        r#"<table><tr><td colspan="2147483647">a</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></table>"#,
+    );
+    let header = md.lines().next().unwrap_or_default();
+    assert_eq!(
+        header.matches('|').count() - 1,
+        1_001,
+        "1,000 spanned columns plus one: {header:?}"
+    );
+}
