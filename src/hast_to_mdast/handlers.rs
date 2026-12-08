@@ -1608,7 +1608,13 @@ fn handle_table_cell(state: &mut State, handle: &Handle) -> Vec<mdast::Node> {
     let colspan = get_attr(handle, "colspan")
         .and_then(|s| s.parse::<u32>().ok())
         .filter(|&n| n > 1)
-        .map(|n| n.min(MAX_COLSPAN));
+        .map(|n| {
+            if n > MAX_COLSPAN {
+                #[cfg(feature = "tracing")]
+                tracing::warn!(colspan = n, kept = MAX_COLSPAN, "clamped table colspan");
+            }
+            n.min(MAX_COLSPAN)
+        });
     let rowspan = get_attr(handle, "rowspan")
         .and_then(|s| s.parse::<u32>().ok())
         .filter(|&n| n > 1);
