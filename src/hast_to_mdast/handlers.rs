@@ -1598,13 +1598,17 @@ fn inspect_table_node(
     }
 }
 
+/// The HTML spec's `colspan` limit; spans expand into empty cells.
+const MAX_COLSPAN: u32 = 1_000;
+
 /// <td>, <th> → TableCell
 /// Port of hast-util-to-mdast/lib/handlers/table-cell.js
 fn handle_table_cell(state: &mut State, handle: &Handle) -> Vec<mdast::Node> {
     let children = all(state, handle);
     let colspan = get_attr(handle, "colspan")
         .and_then(|s| s.parse::<u32>().ok())
-        .filter(|&n| n > 1);
+        .filter(|&n| n > 1)
+        .map(|n| n.min(MAX_COLSPAN));
     let rowspan = get_attr(handle, "rowspan")
         .and_then(|s| s.parse::<u32>().ok())
         .filter(|&n| n > 1);
