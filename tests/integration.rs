@@ -122,3 +122,35 @@ fn bare_breaks_preserve_source_newlines() {
         "one two\nthree\n-----\n"
     );
 }
+
+#[test]
+fn table_cell_spacing_preserves_inline_content() {
+    let opts = Options::new()
+        .with_table_cell_spaces(true)
+        .with_table_pipe_align(false);
+    let html = r#"<table><tr><th>Title</th></tr><tr><td><p><strong>A</strong>!</p>, see <a href="https://example.org/a  b" title="two  spaces">here</a><p>x&nbsp;&nbsp;y | z</p></td></tr></table>"#;
+    assert_eq!(
+        convert_with(html, &opts),
+        "| Title |\n| - |\n| **A**!, see [here](<https://example.org/a  b> \"two  spaces\") x\u{a0}\u{a0}y \\| z |\n"
+    );
+}
+
+#[test]
+fn table_cell_spacing_is_opt_in_and_scoped() {
+    let html = "<table><tr><th>Title</th></tr><tr><td>one<p>two</p></td></tr></table>";
+    assert!(convert(html).contains("onetwo"));
+    for hard in [true, false] {
+        let opts = Options::new().with_hard_break_backslash(hard);
+        let spaced = opts.clone().with_table_cell_spaces(true);
+        assert!(convert_with(html, &spaced).contains("one two"));
+        let outside = "<p>A<br>B</p><p><em>C</em>!</p>";
+        assert_eq!(convert_with(outside, &spaced), convert_with(outside, &opts));
+    }
+}
+
+#[test]
+fn table_cell_spacing_keeps_code_indentation() {
+    let opts = Options::new().with_table_cell_spaces(true);
+    let html = "<table><tr><td><pre>one\n  two</pre></td></tr></table>";
+    assert!(convert_with(html, &opts).contains("one   two"));
+}

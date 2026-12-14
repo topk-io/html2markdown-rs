@@ -97,6 +97,7 @@ class ConvertTest {
             assertFalse(opts.resourceLink)
             assertTrue(opts.tablePipeAlign)
             assertTrue(opts.hardBreakBackslash)
+            assertFalse(opts.tableCellSpaces)
         }
 
         @Test fun `conversion options`() {

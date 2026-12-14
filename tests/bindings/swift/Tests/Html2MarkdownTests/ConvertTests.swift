@@ -93,6 +93,7 @@ final class ConvertTests: XCTestCase {
         XCTAssertFalse(opts.resourceLink)
         XCTAssertTrue(opts.tablePipeAlign)
         XCTAssertTrue(opts.hardBreakBackslash)
+        XCTAssertFalse(opts.tableCellSpaces)
     }
 
     func testDefaultOptions() {

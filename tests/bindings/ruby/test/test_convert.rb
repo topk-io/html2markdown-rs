@@ -82,6 +82,7 @@ class TestDefaultOptions < Minitest::Test
     assert_equal false, opts.resource_link
     assert_equal true, opts.table_pipe_align
     assert_equal true, opts.hard_break_backslash
+    assert_equal false, opts.table_cell_spaces
   end
 
   def test_conversion_options
@@ -138,6 +139,7 @@ class TestErrorHandling < Minitest::Test
       resource_link: defaults.resource_link,
       table_pipe_align: defaults.table_pipe_align,
       hard_break_backslash: defaults.hard_break_backslash,
+      table_cell_spaces: defaults.table_cell_spaces,
       **overrides
     )
     opts = Html2markdownUniffi.default_options
