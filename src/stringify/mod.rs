@@ -53,6 +53,7 @@ pub struct StringifyOptions {
     pub resource_link: bool,
     pub table_pipe_align: bool,
     pub hard_break_backslash: bool,
+    pub table_cell_spaces: bool,
 }
 
 impl Default for StringifyOptions {
@@ -75,6 +76,7 @@ impl Default for StringifyOptions {
             resource_link: false,
             table_pipe_align: true,
             hard_break_backslash: true,
+            table_cell_spaces: false,
         }
     }
 }

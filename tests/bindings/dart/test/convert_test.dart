@@ -108,6 +108,7 @@ void main() {
       expect(opts.resourceLink, isFalse);
       expect(opts.tablePipeAlign, isTrue);
       expect(opts.hardBreakBackslash, isTrue);
+      expect(opts.tableCellSpaces, isFalse);
     });
 
     test('conversion options', () {

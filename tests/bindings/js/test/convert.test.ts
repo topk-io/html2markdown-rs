@@ -66,6 +66,12 @@ describe('convert', () => {
 });
 
 describe('convertWith', () => {
+  it('separates blocks inside table cells', () => {
+    const opts = defaultOptions();
+    opts.stringify.tableCellSpaces = true;
+    expect(convertWith('<table><tr><td>one<p>two</p></td></tr></table>', opts)).toContain('one two');
+  });
+
   it('uses bare newlines for breaks', () => {
     const opts = defaultOptions();
     opts.stringify.hardBreakBackslash = false;
@@ -98,6 +104,7 @@ describe('defaultOptions', () => {
     expect(opts.resourceLink).toBe(false);
     expect(opts.tablePipeAlign).toBe(true);
     expect(opts.hardBreakBackslash).toBe(true);
+    expect(opts.tableCellSpaces).toBe(false);
   });
 
   it('conversion options', () => {

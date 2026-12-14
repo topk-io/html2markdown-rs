@@ -118,6 +118,7 @@ public class DefaultOptionsTest
         Assert.False(opts.resourceLink);
         Assert.True(opts.tablePipeAlign);
         Assert.True(opts.hardBreakBackslash);
+        Assert.False(opts.tableCellSpaces);
     }
 
     [Fact]

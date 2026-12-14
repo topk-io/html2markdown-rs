@@ -234,6 +234,12 @@ impl Options {
         self
     }
 
+    /// Join blocks and lines inside table cells with spaces. Disabled by default.
+    pub fn with_table_cell_spaces(mut self, spaces: bool) -> Self {
+        self.stringify.table_cell_spaces = spaces;
+        self
+    }
+
     /// Set whether to preserve newlines in whitespace normalization.
     pub fn with_newlines(mut self, newlines: bool) -> Self {
         self.newlines = newlines;
@@ -330,6 +336,7 @@ mod tests {
         assert_eq!(options.stringify.fence, '`');
         assert!(options.stringify.table_pipe_align);
         assert!(options.stringify.hard_break_backslash);
+        assert!(!options.stringify.table_cell_spaces);
         assert!(!options.newlines);
     }
 
@@ -367,5 +374,24 @@ mod tests {
             convert_with("<h2>one<br>two</h2>", &options),
             "## one two\n"
         );
+    }
+
+    #[test]
+    fn test_table_cell_spaces() {
+        let html = "<table><tr><th>A</th><th>B</th><th>C</th></tr><tr><td>first<p>second</p></td>\
+            <td><p>Para one.</p><p>Para two.</p></td><td><ul><li>one</li><li>two</li></ul></td></tr>\
+            <tr><td>line<br>break</td><td>x</td><td>y</td></tr></table>";
+        let options = Options::new()
+            .with_table_pipe_align(false)
+            .with_table_cell_spaces(true);
+        assert_eq!(
+            convert_with(html, &options),
+            "| A | B | C |\n\
+             | - | - | - |\n\
+             | first second | Para one. Para two. | * one * two |\n\
+             | line break | x | y |\n"
+        );
+        let options = options.with_hard_break_backslash(false);
+        assert!(convert_with(html, &options).contains("| line break | x | y |"));
     }
 }

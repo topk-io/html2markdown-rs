@@ -518,6 +518,9 @@ fn handle_inline_code(node: &mdast::InlineCode) -> String {
 }
 
 fn handle_break(state: &State) -> String {
+    if state.in_table_cell && state.options.table_cell_spaces {
+        return " ".to_string();
+    }
     match state.options.hard_break_backslash {
         true => "\\\n".to_string(),
         false if state.in_heading || state.in_table_cell => " ".to_string(),
@@ -648,6 +651,31 @@ fn handle_delete(state: &mut State, node: &mdast::Delete) -> String {
 // Table
 // ---------------------------------------------------------------------------
 
+fn cell_with_spaces(state: &mut State, children: &[Node]) -> String {
+    let mut cell = String::new();
+    // Keep adjacent inline nodes together for Markdown escaping.
+    for run in children.chunk_by(|a, b| !a.is_flow() && !b.is_flow()) {
+        let content = super::phrasing::container_phrasing(state, run);
+        for line in content.lines() {
+            let line = if matches!(run, [Node::Code(_)]) {
+                line
+            } else {
+                line.trim_matches([' ', '\t'])
+            };
+            if line.is_empty() {
+                continue;
+            }
+            let punctuation = matches!(run.first(), Some(Node::Text(_)))
+                && line.starts_with([',', '.', ';', ':', '!', '?', ')', ']']);
+            if !cell.is_empty() && !punctuation {
+                cell.push(' ');
+            }
+            cell.push_str(line);
+        }
+    }
+    cell
+}
+
 fn handle_table(state: &mut State, node: &mdast::Table) -> String {
     if node.children.is_empty() {
         return String::new();
@@ -664,10 +692,16 @@ fn handle_table(state: &mut State, node: &mdast::Table) -> String {
                 .map(|cell| {
                     if let Node::TableCell(tc) = cell {
                         state.in_table_cell = true;
-                        let content = super::phrasing::container_phrasing(state, &tc.children);
+                        let content = if state.options.table_cell_spaces {
+                            cell_with_spaces(state, &tc.children)
+                        } else {
+                            super::phrasing::container_phrasing(state, &tc.children)
+                                .trim()
+                                .replace("\\\n", " ")
+                                .replace('\n', "&#xA;")
+                        };
                         state.in_table_cell = false;
-                        // Hard breaks (\<LF>) → space; bare newlines → &#xA; escape.
-                        content.trim().replace("\\\n", " ").replace('\n', "&#xA;")
+                        content
                     } else {
                         String::new()
                     }

@@ -70,6 +70,8 @@ pub struct StringifyOptions {
     pub table_pipe_align: bool,
     /// Write `<br>` as a hard break. If false, use a space in headings and tables and a soft break elsewhere.
     pub hard_break_backslash: bool,
+    /// Whether a table cell's blocks, lines and breaks are joined with spaces.
+    pub table_cell_spaces: bool,
 }
 
 /// Conversion options.
@@ -109,6 +111,7 @@ pub fn default_stringify_options() -> StringifyOptions {
         resource_link: d.resource_link,
         table_pipe_align: d.table_pipe_align,
         hard_break_backslash: d.hard_break_backslash,
+        table_cell_spaces: d.table_cell_spaces,
     }
 }
 
@@ -208,6 +211,7 @@ fn to_core_stringify_options(
         resource_link: opts.resource_link,
         table_pipe_align: opts.table_pipe_align,
         hard_break_backslash: opts.hard_break_backslash,
+        table_cell_spaces: opts.table_cell_spaces,
     })
 }
 
