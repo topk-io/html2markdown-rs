@@ -81,6 +81,7 @@ class TestDefaultOptions < Minitest::Test
     assert_equal true, opts.fences
     assert_equal false, opts.resource_link
     assert_equal true, opts.table_pipe_align
+    assert_equal true, opts.hard_break_backslash
   end
 
   def test_conversion_options
@@ -93,6 +94,11 @@ class TestDefaultOptions < Minitest::Test
 end
 
 class TestErrorHandling < Minitest::Test
+  def test_bare_newline
+    opts = build_options(hard_break_backslash: false)
+    assert_equal "one\ntwo\n", Html2markdownUniffi.convert_with("<p>one<br>two</p>", opts)
+  end
+
   def test_invalid_bullet_raises
     err = assert_raises(Html2markdownUniffi::OptionsError::InvalidOption) do
       Html2markdownUniffi.convert_with("<p>hi</p>", build_options(bullet: "x"))
@@ -131,6 +137,7 @@ class TestErrorHandling < Minitest::Test
       fences: defaults.fences,
       resource_link: defaults.resource_link,
       table_pipe_align: defaults.table_pipe_align,
+      hard_break_backslash: defaults.hard_break_backslash,
       **overrides
     )
     opts = Html2markdownUniffi.default_options

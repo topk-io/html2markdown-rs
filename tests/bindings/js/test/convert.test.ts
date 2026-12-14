@@ -66,6 +66,12 @@ describe('convert', () => {
 });
 
 describe('convertWith', () => {
+  it('uses bare newlines for breaks', () => {
+    const opts = defaultOptions();
+    opts.stringify.hardBreakBackslash = false;
+    expect(convertWith('<p>one<br>two</p>', opts)).toBe('one\ntwo\n');
+  });
+
   it('default options matches convert', () => {
     const html = '<h1>Hello</h1>';
     expect(convertWith(html, defaultOptions())).toBe(convert(html));
@@ -91,6 +97,7 @@ describe('defaultOptions', () => {
     expect(opts.fences).toBe(true);
     expect(opts.resourceLink).toBe(false);
     expect(opts.tablePipeAlign).toBe(true);
+    expect(opts.hardBreakBackslash).toBe(true);
   });
 
   it('conversion options', () => {

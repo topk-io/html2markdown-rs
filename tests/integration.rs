@@ -65,3 +65,60 @@ fn roundtrip_raw_html_invalid() {
         }
     }
 }
+
+#[test]
+fn bare_breaks_preserve_inline_markup() {
+    let opts = Options::new().with_hard_break_backslash(false);
+    for (html, expected) in [
+        ("<a href='/x'>one<br> <br>two</a>", "[one\ntwo](/x)\n"),
+        ("<strong>one<br><br>two</strong>", "**one\ntwo**\n"),
+        ("<em>one<br><br>two</em>", "*one\ntwo*\n"),
+        ("<del>one<br><br>two</del>", "~~one\ntwo~~\n"),
+        ("<strong><p>one<br><br>two</p></strong>", "**one\ntwo**\n"),
+        (
+            "<a href='/x'><b>one<br></b><br>two</a>",
+            "[**one**\ntwo](/x)\n",
+        ),
+        ("before<b><br>one<br></b>after", "before\n**one**\nafter\n"),
+        ("<p>one<br><br>two</p>", "one\n\ntwo\n"),
+        ("<pre>one<br>two</pre>", "```\none\ntwo\n```\n"),
+    ] {
+        assert_eq!(convert_with(html, &opts), expected, "{html}");
+    }
+}
+
+#[test]
+fn bare_breaks_do_not_start_markdown_blocks() {
+    let opts = Options::new().with_hard_break_backslash(false);
+    let html = "<a href='/x'>one<br> # two<br>- three<br>1. four</a>";
+    assert_eq!(
+        convert_with(html, &opts),
+        "[one\n\\# two\n\\- three\n1\\. four](/x)\n"
+    );
+}
+
+#[test]
+fn bare_breaks_in_headings_and_tables() {
+    let opts = Options::new().with_hard_break_backslash(false);
+    let html =
+        "<table><tr><th>Title</th></tr><tr><td><a href='/x'>one<br>two</a></td></tr></table>";
+    assert_eq!(convert_with(html, &opts), convert(html));
+    assert!(convert_with(html, &opts).contains("[one two](/x)"));
+    assert_eq!(
+        convert_with("<h2><b>one<br><br>two</b></h2>", &opts),
+        "## **one two**\n"
+    );
+}
+
+#[test]
+fn bare_breaks_preserve_source_newlines() {
+    let opts = Options::new().with_newlines(true);
+    let bare = opts.clone().with_hard_break_backslash(false);
+    for html in ["<h2>one\ntwo</h2>", "<h3>one\ntwo</h3>", "<p>one\ntwo</p>"] {
+        assert_eq!(convert_with(html, &bare), convert_with(html, &opts));
+    }
+    assert_eq!(
+        convert_with("<h2>one<br>two\nthree</h2>", &bare),
+        "one two\nthree\n-----\n"
+    );
+}

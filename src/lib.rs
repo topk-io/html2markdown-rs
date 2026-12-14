@@ -226,6 +226,14 @@ impl Options {
         self
     }
 
+    /// Write `<br>` as a backslash and a newline (default). When disabled,
+    /// use a space in headings and tables and a soft break elsewhere.
+    /// Repeated breaks inside inline formatting collapse to one.
+    pub fn with_hard_break_backslash(mut self, backslash: bool) -> Self {
+        self.stringify.hard_break_backslash = backslash;
+        self
+    }
+
     /// Set whether to preserve newlines in whitespace normalization.
     pub fn with_newlines(mut self, newlines: bool) -> Self {
         self.newlines = newlines;
@@ -321,6 +329,7 @@ mod tests {
         assert_eq!(options.stringify.emphasis, '*');
         assert_eq!(options.stringify.fence, '`');
         assert!(options.stringify.table_pipe_align);
+        assert!(options.stringify.hard_break_backslash);
         assert!(!options.newlines);
     }
 
@@ -346,6 +355,17 @@ mod tests {
             "| Name | L | C | R |\n\
              | - | :- | :-: | -: |\n\
              | a much longer cell | x | y | z |\n"
+        );
+    }
+
+    #[test]
+    fn test_break_as_bare_newline() {
+        let options = Options::new().with_hard_break_backslash(false);
+        assert_eq!(convert("<p>one <br> two</p>"), "one\\\ntwo\n");
+        assert_eq!(convert_with("<p>one <br> two</p>", &options), "one\ntwo\n");
+        assert_eq!(
+            convert_with("<h2>one<br>two</h2>", &options),
+            "## one two\n"
         );
     }
 }

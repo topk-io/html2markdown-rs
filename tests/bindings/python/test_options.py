@@ -31,6 +31,13 @@ def test_default_stringify_options():
     assert opts.fences is True
     assert opts.resource_link is False
     assert opts.table_pipe_align is True
+    assert opts.hard_break_backslash is True
+
+
+def test_bare_newline():
+    opts = default_options()
+    opts.stringify.hard_break_backslash = False
+    assert convert_with("<p>one<br>two</p>", opts) == "one\ntwo\n"
 
 
 def test_default_options():

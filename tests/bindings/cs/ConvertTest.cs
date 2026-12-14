@@ -78,6 +78,14 @@ public class ConvertTest
     }
 
     [Fact]
+    public void UsesBareNewlinesForBreaks()
+    {
+        var stringify = Html2markdownUniffiMethods.DefaultStringifyOptions() with { hardBreakBackslash = false };
+        var opts = Html2markdownUniffiMethods.DefaultOptions() with { stringify = stringify };
+        Assert.Equal("one\ntwo\n", Html2markdownUniffiMethods.ConvertWith("<p>one<br>two</p>", opts));
+    }
+
+    [Fact]
     public void DefaultOptionsMatchesConvert()
     {
         var html = "<h1>Hello</h1>";
@@ -109,6 +117,7 @@ public class DefaultOptionsTest
         Assert.True(opts.fences);
         Assert.False(opts.resourceLink);
         Assert.True(opts.tablePipeAlign);
+        Assert.True(opts.hardBreakBackslash);
     }
 
     [Fact]

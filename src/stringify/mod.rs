@@ -52,6 +52,7 @@ pub struct StringifyOptions {
     pub fences: bool,
     pub resource_link: bool,
     pub table_pipe_align: bool,
+    pub hard_break_backslash: bool,
 }
 
 impl Default for StringifyOptions {
@@ -73,6 +74,7 @@ impl Default for StringifyOptions {
             fences: true,
             resource_link: false,
             table_pipe_align: true,
+            hard_break_backslash: true,
         }
     }
 }
@@ -95,6 +97,7 @@ pub(crate) struct State<'a> {
     /// Whether we are currently inside link text (between `[` and `]`).
     /// When true, `]` must be escaped to avoid prematurely closing the bracket.
     pub in_link_text: bool,
+    pub in_heading: bool,
     /// Whether we are currently inside a table cell.
     /// When true, `|` must be escaped to avoid breaking table structure.
     pub in_table_cell: bool,
@@ -109,6 +112,7 @@ impl<'a> State<'a> {
             ordered_bullet_last_used: None,
             at_break: false,
             in_link_text: false,
+            in_heading: false,
             in_table_cell: false,
         }
     }
