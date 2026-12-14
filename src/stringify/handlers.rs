@@ -3,6 +3,7 @@
 // One handler per MDAST node type. Each takes a State and Node, returns a String.
 
 use std::borrow::Cow;
+use std::fmt::Display;
 
 use super::State;
 use crate::mdast::{self, Node};
@@ -24,7 +25,7 @@ pub(crate) fn handle(state: &mut State, node: &Node) -> String {
         Node::Emphasis(n) => handle_emphasis(state, n),
         Node::Strong(n) => handle_strong(state, n),
         Node::InlineCode(n) => handle_inline_code(n),
-        Node::Break(_) => handle_break(),
+        Node::Break(_) => handle_break(state),
         Node::Link(n) => handle_link(state, n),
         Node::Image(n) => handle_image(n),
         Node::LinkReference(n) => handle_link_reference(state, n),
@@ -57,7 +58,9 @@ fn handle_paragraph(state: &mut State, node: &mdast::Paragraph) -> String {
 }
 
 fn handle_heading(state: &mut State, node: &mdast::Heading) -> String {
+    state.in_heading = true;
     let content = super::phrasing::container_phrasing(state, &node.children);
+    state.in_heading = false;
 
     // Use setext for h1/h2 if: (a) setext style is configured, or (b) content
     // contains a newline (from Break nodes or text with preserved newlines).
@@ -445,9 +448,25 @@ fn handle_text(state: &mut State, node: &mdast::Text) -> String {
     }
 }
 
+// Keep edge breaks outside delimiters so Markdown can open and close the span.
+fn wrap_inline(state: &State, content: &str, marker: impl Display) -> String {
+    if state.options.hard_break_backslash || !(content.starts_with('\n') || content.ends_with('\n'))
+    {
+        return format!("{marker}{content}{marker}");
+    }
+    let text = content.trim();
+    if text.is_empty() {
+        return content.to_string();
+    }
+    let start = content.len() - content.trim_start().len();
+    let before = &content[..start];
+    let after = &content[start + text.len()..];
+    format!("{before}{marker}{text}{marker}{after}")
+}
+
 fn handle_emphasis(state: &mut State, node: &mdast::Emphasis) -> String {
     let marker = state.options.emphasis;
-    let content = super::phrasing::container_phrasing(state, &node.children);
+    let content = super::phrasing::inline(state, &node.children);
     // When the inner content begins or ends with exactly ONE instance of the
     // marker (another emphasis span like `*foo*`), wrapping it with the same
     // marker would produce `**…**` which CommonMark parses as strong.
@@ -468,13 +487,13 @@ fn handle_emphasis(state: &mut State, node: &mdast::Emphasis) -> String {
     } else {
         marker
     };
-    format!("{}{}{}", actual_marker, content, actual_marker)
+    wrap_inline(state, &content, actual_marker)
 }
 
 fn handle_strong(state: &mut State, node: &mdast::Strong) -> String {
     let marker = state.options.strong;
-    let content = super::phrasing::container_phrasing(state, &node.children);
-    format!("{0}{0}{1}{0}{0}", marker, content)
+    let content = super::phrasing::inline(state, &node.children);
+    wrap_inline(state, &content, format_args!("{marker}{marker}"))
 }
 
 fn handle_inline_code(node: &mdast::InlineCode) -> String {
@@ -498,8 +517,12 @@ fn handle_inline_code(node: &mdast::InlineCode) -> String {
     }
 }
 
-fn handle_break() -> String {
-    "\\\n".to_string()
+fn handle_break(state: &State) -> String {
+    match state.options.hard_break_backslash {
+        true => "\\\n".to_string(),
+        false if state.in_heading || state.in_table_cell => " ".to_string(),
+        false => "\n".to_string(),
+    }
 }
 
 fn handle_link(state: &mut State, node: &mdast::Link) -> String {
@@ -507,7 +530,7 @@ fn handle_link(state: &mut State, node: &mdast::Link) -> String {
     // (normalize_inline_boundaries in whitespace.rs) which moves the space
     // inside the link when it is the sole separator before the next token.
     state.in_link_text = true;
-    let content = super::phrasing::container_phrasing(state, &node.children);
+    let content = super::phrasing::inline(state, &node.children);
     state.in_link_text = false;
     let content = content.trim_start();
 
@@ -590,7 +613,7 @@ fn link_url_needs_angle_brackets(url: &str) -> bool {
 
 fn handle_link_reference(state: &mut State, node: &mdast::LinkReference) -> String {
     state.in_link_text = true;
-    let content = super::phrasing::container_phrasing(state, &node.children);
+    let content = super::phrasing::inline(state, &node.children);
     state.in_link_text = false;
     let raw_label = node.label.as_deref().unwrap_or(&node.identifier);
     // Escape the reference label to prevent `]` from prematurely closing
@@ -617,8 +640,8 @@ fn handle_image_reference(node: &mdast::ImageReference) -> String {
 }
 
 fn handle_delete(state: &mut State, node: &mdast::Delete) -> String {
-    let content = super::phrasing::container_phrasing(state, &node.children);
-    format!("~~{}~~", content)
+    let content = super::phrasing::inline(state, &node.children);
+    wrap_inline(state, &content, "~~")
 }
 
 // ---------------------------------------------------------------------------

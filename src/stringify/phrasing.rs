@@ -7,32 +7,49 @@
 use super::State;
 use crate::mdast::Node;
 
-/// Serialize a list of inline (phrasing) children.
+/// Blank lines terminate links and other inline spans, even across nested nodes.
+pub(crate) fn inline(state: &mut State, children: &[Node]) -> String {
+    let mut content = container_phrasing(state, children);
+    if !state.options.hard_break_backslash && content.contains("\n\n") {
+        let mut newline = false;
+        content.retain(|c| {
+            let repeated = newline && c == '\n';
+            newline = c == '\n';
+            !repeated
+        });
+    }
+    content
+}
+
 pub(crate) fn container_phrasing(state: &mut State, children: &[Node]) -> String {
     let mut parts: Vec<String> = Vec::with_capacity(children.len());
 
+    let mut after_break = false;
     for child in children {
-        parts.push(super::handlers::handle(state, child));
-    }
-
-    // Trim whitespace adjacent to hard breaks ("\\\n"):
-    // trailing spaces before the break, leading spaces after it.
-    // This matches behavior of the JS reference which normalizes whitespace
-    // around <br> during the hast→mdast transformation.
-    for i in 0..parts.len() {
-        if parts[i] == "\\\n" {
-            if i > 0 {
-                let trimmed_len = parts[i - 1].trim_end_matches(' ').len();
-                parts[i - 1].truncate(trimmed_len);
+        if matches!(child, Node::Break(_)) {
+            if let Some(prev) = parts.last_mut() {
+                prev.truncate(prev.trim_end_matches(' ').len());
             }
-            if i + 1 < parts.len() {
-                let trimmed = parts[i + 1].trim_start_matches(' ');
-                if trimmed.len() != parts[i + 1].len() {
-                    let start = parts[i + 1].len() - trimmed.len();
-                    parts[i + 1].drain(..start);
-                }
-            }
+            after_break = true;
+            parts.push(super::handlers::handle(state, child));
+            continue;
         }
+
+        let mut part = super::handlers::handle(state, child);
+        if after_break {
+            part.drain(..part.len() - part.trim_start_matches(' ').len());
+            if !state.options.hard_break_backslash && part.is_empty() {
+                continue;
+            }
+            if !state.options.hard_break_backslash
+                && matches!(child, Node::Text(_))
+                && parts.last().is_some_and(|s| s == "\n")
+            {
+                part = super::escape::escape_at_break_start(part);
+            }
+            after_break = false;
+        }
+        parts.push(part);
     }
 
     // Port of mdast-util-to-markdown unsafe entry:

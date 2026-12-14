@@ -75,6 +75,13 @@ void main() {
   });
 
   group('convertWith', () {
+    test('uses bare newlines for breaks', () {
+      final opts = defaultOptions().copyWith(
+        stringify: defaultStringifyOptions().copyWith(hardBreakBackslash: false),
+      );
+      expect(convertWith('<p>one<br>two</p>', opts), equals('one\ntwo\n'));
+    });
+
     test('default options matches convert', () {
       final html = '<h1>Hello</h1>';
       expect(convertWith(html, defaultOptions()), equals(convert(html)));
@@ -100,6 +107,7 @@ void main() {
       expect(opts.fences, isTrue);
       expect(opts.resourceLink, isFalse);
       expect(opts.tablePipeAlign, isTrue);
+      expect(opts.hardBreakBackslash, isTrue);
     });
 
     test('conversion options', () {

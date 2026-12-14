@@ -61,6 +61,13 @@ class ConvertTest {
 
     @Nested inner class ConvertWith {
 
+        @Test fun `uses bare newlines for breaks`() {
+            val opts = defaultOptions().copy(
+                stringify = defaultStringifyOptions().copy(hardBreakBackslash = false)
+            )
+            assertEquals("one\ntwo\n", convertWith("<p>one<br>two</p>", opts))
+        }
+
         @Test fun `default options matches convert`() {
             val html = "<h1>Hello</h1>"
             val expected = convert(html)
@@ -89,6 +96,7 @@ class ConvertTest {
             assertTrue(opts.fences)
             assertFalse(opts.resourceLink)
             assertTrue(opts.tablePipeAlign)
+            assertTrue(opts.hardBreakBackslash)
         }
 
         @Test fun `conversion options`() {

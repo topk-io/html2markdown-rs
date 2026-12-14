@@ -61,6 +61,12 @@ final class ConvertTests: XCTestCase {
 
     // MARK: - convert_with()
 
+    func testBareNewline() throws {
+        var opts = defaultOptions()
+        opts.stringify.hardBreakBackslash = false
+        XCTAssertEqual(try convertWith(html: "<p>one<br>two</p>", options: opts), "one\ntwo\n")
+    }
+
     func testConvertWithDefaultOptions() throws {
         let html = "<h1>Hello</h1>"
         let result = try convertWith(html: html, options: defaultOptions())
@@ -86,6 +92,7 @@ final class ConvertTests: XCTestCase {
         XCTAssertTrue(opts.fences)
         XCTAssertFalse(opts.resourceLink)
         XCTAssertTrue(opts.tablePipeAlign)
+        XCTAssertTrue(opts.hardBreakBackslash)
     }
 
     func testDefaultOptions() {
