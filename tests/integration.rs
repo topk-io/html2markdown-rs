@@ -124,6 +124,17 @@ fn bare_breaks_preserve_source_newlines() {
 }
 
 #[test]
+fn compact_table_separators_leave_literal_pipes_alone() {
+    let opts = Options::new().with_table_pipe_align(false);
+    let html = "<pre><code>| - | - |</code></pre>\
+                <table><tr><th>A</th><th>B</th></tr><tr><td>-</td><td>x | y</td></tr></table>";
+    assert_eq!(
+        convert_with(html, &opts),
+        "```\n| - | - |\n```\n\n| A | B |\n| --- | --- |\n| - | x \\| y |\n"
+    );
+}
+
+#[test]
 fn table_cell_spacing_preserves_inline_content() {
     let opts = Options::new()
         .with_table_cell_spaces(true)
@@ -131,7 +142,7 @@ fn table_cell_spacing_preserves_inline_content() {
     let html = r#"<table><tr><th>Title</th></tr><tr><td><p><strong>A</strong>!</p>, see <a href="https://example.org/a  b" title="two  spaces">here</a><p>x&nbsp;&nbsp;y | z</p></td></tr></table>"#;
     assert_eq!(
         convert_with(html, &opts),
-        "| Title |\n| - |\n| **A**!, see [here](<https://example.org/a  b> \"two  spaces\") x\u{a0}\u{a0}y \\| z |\n"
+        "| Title |\n| --- |\n| **A**!, see [here](<https://example.org/a  b> \"two  spaces\") x\u{a0}\u{a0}y \\| z |\n"
     );
 }
 

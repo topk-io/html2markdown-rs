@@ -221,6 +221,7 @@ impl Options {
     }
 
     /// Set whether to pad table cells to align the pipes. Default: `true`.
+    /// With padding disabled, each separator uses three dashes plus any alignment colons.
     pub fn with_table_pipe_align(mut self, align: bool) -> Self {
         self.stringify.table_pipe_align = align;
         self
@@ -360,7 +361,7 @@ mod tests {
         assert_eq!(
             convert_with(TABLE, &options),
             "| Name | L | C | R |\n\
-             | - | :- | :-: | -: |\n\
+             | --- | :--- | :---: | ---: |\n\
              | a much longer cell | x | y | z |\n"
         );
     }
@@ -387,7 +388,7 @@ mod tests {
         assert_eq!(
             convert_with(html, &options),
             "| A | B | C |\n\
-             | - | - | - |\n\
+             | --- | --- | --- |\n\
              | first second | Para one. Para two. | * one * two |\n\
              | line break | x | y |\n"
         );
