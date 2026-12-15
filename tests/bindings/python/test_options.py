@@ -35,6 +35,13 @@ def test_default_stringify_options():
     assert opts.table_cell_spaces is False
 
 
+def test_without_links():
+    opts = default_options()
+    assert opts.stringify.links is True
+    opts.stringify.links = False
+    assert convert_with('<a href="/news">News</a>', opts) == "News\n"
+
+
 def test_bare_newline():
     opts = default_options()
     opts.stringify.hard_break_backslash = False

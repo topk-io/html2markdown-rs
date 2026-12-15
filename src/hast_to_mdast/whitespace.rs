@@ -7,18 +7,18 @@
 use crate::mdast::Node;
 
 /// Run whitespace post-processing on an MDAST tree.
-pub(crate) fn post_process_whitespace(node: &mut Node) {
-    post_process_whitespace_inner(node, 0);
+pub(crate) fn post_process_whitespace(node: &mut Node, links: bool) {
+    post_process_whitespace_inner(node, 0, links);
 }
 
-fn post_process_whitespace_inner(node: &mut Node, depth: usize) {
+fn post_process_whitespace_inner(node: &mut Node, depth: usize, links: bool) {
     if depth >= super::MAX_DEPTH {
         return;
     }
     // Recursively process children first.
     if let Some(children) = node.children_mut() {
         for child in children.iter_mut() {
-            post_process_whitespace_inner(child, depth + 1);
+            post_process_whitespace_inner(child, depth + 1, links);
         }
 
         // Merge adjacent text nodes.
@@ -33,7 +33,7 @@ fn post_process_whitespace_inner(node: &mut Node, depth: usize) {
         // when an inline element's last text ends with a space and the
         // following text starts with a space, the space stays inside the
         // element and is removed from the following text.
-        normalize_inline_boundaries(children);
+        normalize_inline_boundaries(children, links);
     }
 
     // Trim leading/trailing whitespace in specific containers.
@@ -53,7 +53,7 @@ fn post_process_whitespace_inner(node: &mut Node, depth: usize) {
 /// Normalize whitespace at Link/Delete boundaries within a phrasing run.
 ///
 /// For each Link or Delete node in `children`:
-///   1. Trim leading whitespace from its first text child (always).
+///   1. Preserve a leading separator when rendering a link as plain text.
 ///   2. If its last text child ends with ' ' AND the immediately following
 ///      sibling is a Text starting with ' ', remove the leading ' ' from that
 ///      sibling (deduplication: the space lives inside the inline element).
@@ -63,7 +63,7 @@ fn post_process_whitespace_inner(node: &mut Node, depth: usize) {
 ///
 /// This replicates the subset of rehype-minify-whitespace behaviour that is
 /// observable in the fixture tests.
-fn normalize_inline_boundaries(children: &mut Vec<Node>) {
+fn normalize_inline_boundaries(children: &mut Vec<Node>, links: bool) {
     let n = children.len();
     for i in 0..n {
         if !is_link_or_delete(&children[i]) {
@@ -86,26 +86,17 @@ fn normalize_inline_boundaries(children: &mut Vec<Node>) {
                     t.value = trimmed.to_string();
                 }
             }
-            // The following sibling no longer starts with space, so the
-            // trailing space of the inline element is the only separator:
-            // don't trim it (trim_trailing = false).
+        } else if i + 1 == n || following_starts_with_space {
+            trim_inline_trailing(&mut children[i]);
+        }
+
+        let keep_separator = !links
+            && matches!(children[i], Node::Link(_))
+            && i > 0
+            && !matches!(&children[i - 1], Node::Text(t) if t.value.ends_with(' '))
+            && !inline_last_text_ends_with_space(&children[i - 1]);
+        if !keep_separator {
             trim_inline_leading(&mut children[i]);
-            // trim_trailing intentionally skipped.
-        } else {
-            // No dedup occurred. Trim both ends of the inline element's
-            // boundary text children.
-            // Trim trailing only if the following sibling supplies no space
-            // (or doesn't exist) — but since no dedup occurred, the rule is:
-            // trim trailing when the following sibling provides a space OR
-            // doesn't exist (i.e., trailing space is not the only separator).
-            trim_inline_leading(&mut children[i]);
-            // Trim trailing when there is no following sibling, or the
-            // following sibling already starts with a space.
-            let should_trim_trailing =
-                i + 1 >= n || matches!(&children[i + 1], Node::Text(t) if t.value.starts_with(' '));
-            if should_trim_trailing {
-                trim_inline_trailing(&mut children[i]);
-            }
         }
     }
 

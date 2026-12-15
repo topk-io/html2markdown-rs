@@ -529,6 +529,10 @@ fn handle_break(state: &State) -> String {
 }
 
 fn handle_link(state: &mut State, node: &mdast::Link) -> String {
+    if !state.options.links {
+        return super::phrasing::inline(state, &node.children);
+    }
+
     // Trim only leading whitespace — trailing is handled by MDAST normalization
     // (normalize_inline_boundaries in whitespace.rs) which moves the space
     // inside the link when it is the sole separator before the next token.
@@ -615,6 +619,10 @@ fn link_url_needs_angle_brackets(url: &str) -> bool {
 }
 
 fn handle_link_reference(state: &mut State, node: &mdast::LinkReference) -> String {
+    if !state.options.links {
+        return super::phrasing::inline(state, &node.children);
+    }
+
     state.in_link_text = true;
     let content = super::phrasing::inline(state, &node.children);
     state.in_link_text = false;

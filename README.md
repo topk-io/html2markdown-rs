@@ -35,6 +35,9 @@ let md = convert_with("<h1>Hello</h1><p>World</p>", &opts);
 assert_eq!(md, "Hello\n=====\n\nWorld");
 ```
 
+Use `.with_links(false)` to keep link text and formatting without the destination.
+Linked images keep their image URLs.
+
 ## What it handles
 
 - Headings, paragraphs, blockquotes, lists (ordered, unordered, task lists)

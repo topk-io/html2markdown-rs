@@ -136,6 +136,7 @@ class TestErrorHandling < Minitest::Test
       increment_list_marker: defaults.increment_list_marker,
       quote: defaults.quote,
       fences: defaults.fences,
+      links: defaults.links,
       resource_link: defaults.resource_link,
       table_pipe_align: defaults.table_pipe_align,
       hard_break_backslash: defaults.hard_break_backslash,
