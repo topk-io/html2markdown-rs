@@ -165,3 +165,77 @@ fn table_cell_spacing_keeps_code_indentation() {
     let html = "<table><tr><td><pre>one\n  two</pre></td></tr></table>";
     assert!(convert_with(html, &opts).contains("one   two"));
 }
+
+#[test]
+fn links_are_enabled_by_default() {
+    let html =
+        r#"<p>Read <a href="/report" title="PDF">the <strong>report</strong></a> today.</p>"#;
+    assert_eq!(
+        convert(html),
+        "Read [the **report**](/report \"PDF\") today.\n"
+    );
+    let opts = Options::new().with_links(false);
+    assert_eq!(convert_with(html, &opts), "Read the **report** today.\n");
+}
+
+#[test]
+fn without_links_preserves_visible_urls_and_images() {
+    let opts = Options::new().with_links(false);
+    let html = r#"<p><a href="https://example.org">https://example.org</a> <a href="/view"><img src="/photo.jpg" alt="Photo"></a></p>"#;
+    assert_eq!(
+        convert_with(html, &opts),
+        "https://example.org ![Photo](/photo.jpg)\n"
+    );
+}
+
+#[test]
+fn without_links_preserves_list_and_table_text_order() {
+    let opts = Options::new()
+        .with_links(false)
+        .with_table_pipe_align(false);
+    let html = r#"<ul><li><a href="/book">Title</a>, p. 5</li></ul><table><tr><td>See <a href="/a">A</a> and <a href="/b">B</a>.</td></tr></table>"#;
+    assert_eq!(
+        convert_with(html, &opts),
+        "* Title, p. 5\n\n|  |\n| --- |\n| See A and B. |\n"
+    );
+}
+
+#[test]
+fn without_links_keeps_standalone_labels() {
+    let opts = Options::new().with_links(false);
+    let html = r#"<a role="button" href="/job.pdf">Download job description</a>"#;
+    assert_eq!(convert_with(html, &opts), "Download job description\n");
+}
+
+#[test]
+fn without_links_keeps_word_boundaries() {
+    let opts = Options::new().with_links(false);
+    for html in [
+        r#"<p>Read<a href="/"> more</a> today</p>"#,
+        r#"<p>Read <a href="/"> more </a> today</p>"#,
+        r#"<p>Read <a href="/">more </a>today</p>"#,
+    ] {
+        assert_eq!(convert_with(html, &opts), "Read more today\n");
+    }
+}
+
+#[test]
+fn without_links_keeps_adjacent_labels_separated() {
+    let opts = Options::new().with_links(false);
+    let html = r#"<a href="/a">Read </a><a href="/b"> more</a>"#;
+    assert_eq!(convert_with(html, &opts), "Read more\n");
+}
+
+#[test]
+fn without_links_keeps_labels_after_breaks_as_text() {
+    let html = r#"First<br><a href="/a"># Topic</a><br><a href="/b">1. News</a><br><a href="/c"><strong>Title</strong></a>"#;
+    let opts = Options::new().with_links(false);
+    assert_eq!(
+        convert_with(html, &opts),
+        "First\\\n\\# Topic\\\n1\\. News\\\n**Title**\n"
+    );
+    assert_eq!(
+        convert_with(html, &opts.with_hard_break_backslash(false)),
+        "First\n\\# Topic\n1\\. News\n**Title**\n"
+    );
+}

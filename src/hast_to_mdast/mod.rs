@@ -23,6 +23,7 @@ use crate::mdast;
 /// Options for the HTML → MDAST transformation.
 #[derive(Debug, Clone, Default)]
 pub struct TransformOptions {
+    pub links: bool,
     /// Whether to preserve newlines in whitespace normalization.
     pub newlines: bool,
     /// Symbol for checked checkboxes (default: "[x]").
@@ -100,7 +101,7 @@ pub(crate) fn transform(html: &str, options: TransformOptions) -> mdast::Node {
     let children = handlers::all(&mut state, &dom.document);
     let children = wrap::wrap(children);
     let mut root = mdast::Node::Root(mdast::Root { children });
-    whitespace::post_process_whitespace(&mut root);
+    whitespace::post_process_whitespace(&mut root, state.options.links);
 
     root
 }

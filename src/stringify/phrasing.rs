@@ -41,9 +41,15 @@ pub(crate) fn container_phrasing(state: &mut State, children: &[Node]) -> String
             if !state.options.hard_break_backslash && part.is_empty() {
                 continue;
             }
-            if !state.options.hard_break_backslash
-                && matches!(child, Node::Text(_))
-                && parts.last().is_some_and(|s| s == "\n")
+            let plain_label = !state.options.links
+                && matches!(child, Node::Link(_) | Node::LinkReference(_))
+                && matches!(
+                    child.children().and_then(|nodes| nodes.first()),
+                    Some(Node::Text(_))
+                );
+            if (plain_label
+                || (!state.options.hard_break_backslash && matches!(child, Node::Text(_))))
+                && parts.last().is_some_and(|s| s.ends_with('\n'))
             {
                 part = super::escape::escape_at_break_start(part);
             }

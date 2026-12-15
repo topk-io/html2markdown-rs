@@ -214,6 +214,13 @@ impl Options {
         self
     }
 
+    /// Render links as Markdown (default) or keep only their contents.
+    /// Images and URLs that appear as visible text are preserved.
+    pub fn with_links(mut self, links: bool) -> Self {
+        self.stringify.links = links;
+        self
+    }
+
     /// Set whether to always use resource links (never autolinks).
     pub fn with_resource_link(mut self, resource: bool) -> Self {
         self.stringify.resource_link = resource;
@@ -279,6 +286,7 @@ pub fn convert_with(html: &str, options: &Options) -> String {
 /// Parse HTML and transform it into an MDAST tree.
 pub fn html_to_mdast(html: &str, options: &Options) -> mdast::Node {
     let transform_options = hast_to_mdast::TransformOptions {
+        links: options.stringify.links,
         newlines: options.newlines,
         checked: options.checked.clone(),
         unchecked: options.unchecked.clone(),

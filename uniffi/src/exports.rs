@@ -64,6 +64,8 @@ pub struct StringifyOptions {
     pub quote: String,
     /// Whether to always use fenced code blocks.
     pub fences: bool,
+    /// Whether to render links as Markdown or keep only their contents.
+    pub links: bool,
     /// Whether to always use resource links (never autolinks).
     pub resource_link: bool,
     /// Whether to pad table cells to align the pipes.
@@ -108,6 +110,7 @@ pub fn default_stringify_options() -> StringifyOptions {
         increment_list_marker: d.increment_list_marker,
         quote: d.quote.to_string(),
         fences: d.fences,
+        links: d.links,
         resource_link: d.resource_link,
         table_pipe_align: d.table_pipe_align,
         hard_break_backslash: d.hard_break_backslash,
@@ -208,6 +211,7 @@ fn to_core_stringify_options(
         increment_list_marker: opts.increment_list_marker,
         quote: parse_char(&opts.quote, "quote", &['"', '\''])?,
         fences: opts.fences,
+        links: opts.links,
         resource_link: opts.resource_link,
         table_pipe_align: opts.table_pipe_align,
         hard_break_backslash: opts.hard_break_backslash,
