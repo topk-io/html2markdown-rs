@@ -720,7 +720,7 @@ fn handle_table(state: &mut State, node: &mdast::Table) -> String {
     let align_pipes = state.options.table_pipe_align;
     let mut col_widths: Vec<usize> = (0..col_count)
         .map(|i| match align_pipes {
-            true => separator_min_width(node.align.get(i).copied().flatten()),
+            true => 1 + alignment_colons(node.align.get(i).copied().flatten()),
             false => 0,
         })
         .collect();
@@ -744,9 +744,13 @@ fn handle_table(state: &mut State, node: &mdast::Table) -> String {
     // Separator row.
     let sep: Vec<String> = (0..col_count)
         .map(|i| {
-            let width = col_widths[i];
             let align = node.align.get(i).copied().flatten();
-            format_separator(width, align)
+            let dashes = if align_pipes {
+                col_widths[i] - alignment_colons(align)
+            } else {
+                3
+            };
+            format_separator(dashes, align)
         })
         .collect();
     lines.push(format!("| {} |", sep.join(" | ")));
@@ -802,33 +806,23 @@ fn pad_cell(content: &str, width: usize, align: Option<crate::mdast::AlignKind>)
     }
 }
 
-/// Width of the shortest valid delimiter cell: one `-` plus colons.
-fn separator_min_width(align: Option<crate::mdast::AlignKind>) -> usize {
+fn alignment_colons(align: Option<crate::mdast::AlignKind>) -> usize {
     use crate::mdast::AlignKind;
     match align {
-        Some(AlignKind::Center) => 3,
-        Some(AlignKind::Left | AlignKind::Right) => 2,
-        None => 1,
+        Some(AlignKind::Center) => 2,
+        Some(AlignKind::Left | AlignKind::Right) => 1,
+        None => 0,
     }
 }
 
-fn format_separator(width: usize, align: Option<crate::mdast::AlignKind>) -> String {
+fn format_separator(dashes: usize, align: Option<crate::mdast::AlignKind>) -> String {
     use crate::mdast::AlignKind;
-    let width = width.max(separator_min_width(align));
+    let line = "-".repeat(dashes);
     match align {
-        Some(AlignKind::Left) => {
-            // Minimum: :- (2 chars). Extra dashes fill up to width.
-            format!(":{}", "-".repeat(width.saturating_sub(1)))
-        }
-        Some(AlignKind::Right) => {
-            // Minimum: -: (2 chars). Extra dashes fill up to width.
-            format!("{}:", "-".repeat(width.saturating_sub(1)))
-        }
-        Some(AlignKind::Center) => {
-            // Minimum: :-: (3 chars). Extra dashes between colons fill up to width.
-            format!(":{}:", "-".repeat(width.saturating_sub(2)))
-        }
-        None => "-".repeat(width),
+        Some(AlignKind::Left) => format!(":{line}"),
+        Some(AlignKind::Right) => format!("{line}:"),
+        Some(AlignKind::Center) => format!(":{line}:"),
+        None => line,
     }
 }
 
