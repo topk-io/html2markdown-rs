@@ -2,14 +2,14 @@
 
 use crate::mdast;
 
+pub(crate) fn is_droppable_edge(n: &mdast::Node) -> bool {
+    matches!(n, mdast::Node::Break(_))
+        || matches!(n, mdast::Node::Text(t) if t.value.trim().is_empty())
+}
+
 /// Remove leading and trailing Break nodes and whitespace-only Text nodes.
 /// Port of hast-util-to-mdast/lib/util/drop-surrounding-breaks.js
 pub(crate) fn drop_surrounding_breaks(mut nodes: Vec<mdast::Node>) -> Vec<mdast::Node> {
-    fn is_droppable_edge(n: &mdast::Node) -> bool {
-        matches!(n, mdast::Node::Break(_))
-            || matches!(n, mdast::Node::Text(t) if t.value.trim().is_empty())
-    }
-
     // Find the first non-droppable node.
     let start = nodes
         .iter()

@@ -24,6 +24,7 @@ use crate::mdast;
 #[derive(Debug, Clone, Default)]
 pub struct TransformOptions {
     pub links: bool,
+    pub images: bool,
     /// Whether to preserve newlines in whitespace normalization.
     pub newlines: bool,
     /// Symbol for checked checkboxes (default: "[x]").
@@ -101,9 +102,99 @@ pub(crate) fn transform(html: &str, options: TransformOptions) -> mdast::Node {
     let children = handlers::all(&mut state, &dom.document);
     let children = wrap::wrap(children);
     let mut root = mdast::Node::Root(mdast::Root { children });
+    if !state.options.images {
+        remove_images(&mut root);
+    }
     whitespace::post_process_whitespace(&mut root, state.options.links);
 
     root
+}
+
+#[derive(Default)]
+struct InlineEdges {
+    first: Option<char>,
+    last: Option<char>,
+    leading_image: bool,
+    trailing_image: bool,
+}
+
+// Propagate gaps across inline wrappers so spaces land outside Markdown delimiters.
+fn remove_images(node: &mut mdast::Node) -> Option<InlineEdges> {
+    let inline = node.is_phrasing();
+    let phrasing = inline || matches!(node, mdast::Node::Paragraph(_) | mdast::Node::Heading(_));
+    let cell = matches!(node, mdast::Node::TableCell(_));
+    let Some(children) = node.children_mut() else {
+        let value = match node {
+            mdast::Node::Image(_) | mdast::Node::ImageReference(_) => return None,
+            mdast::Node::Text(t) => &t.value,
+            mdast::Node::InlineCode(t) => &t.value,
+            _ => return Some(InlineEdges::default()),
+        };
+        return Some(InlineEdges {
+            first: value.chars().next(),
+            last: value.chars().next_back(),
+            ..Default::default()
+        });
+    };
+
+    let mut edges = InlineEdges::default();
+    let mut removed = false;
+    let mut kept = Vec::with_capacity(children.len());
+    for mut child in children.drain(..) {
+        let Some(mut next) = remove_images(&mut child) else {
+            removed = true;
+            edges.trailing_image = true;
+            continue;
+        };
+        let gap = edges.trailing_image || next.leading_image;
+        if gap && (edges.last.is_some_and(char::is_whitespace) || (phrasing && kept.is_empty())) {
+            if let mdast::Node::Text(t) = &mut child {
+                let trimmed = t.value.trim_start();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                next.first = trimmed.chars().next();
+                t.value.drain(..t.value.len() - trimmed.len());
+            }
+        }
+        if kept.is_empty() {
+            edges.leading_image = gap;
+            edges.first = next.first;
+        } else if gap && (phrasing || cell) {
+            let separates_words = edges.last.is_some_and(char::is_alphanumeric)
+                && next.first.is_some_and(char::is_alphanumeric);
+            let same_delimiter = matches!(
+                (kept.last(), &child),
+                (Some(mdast::Node::Strong(_)), mdast::Node::Strong(_))
+                    | (Some(mdast::Node::Emphasis(_)), mdast::Node::Emphasis(_))
+            );
+            if separates_words || same_delimiter || matches!(child, mdast::Node::Paragraph(_)) {
+                kept.push(mdast::Node::Text(mdast::Text { value: " ".into() }));
+            }
+        }
+        edges.last = next.last;
+        edges.trailing_image = next.trailing_image;
+        kept.push(child);
+    }
+    if removed && !cell && kept.iter().all(util::is_droppable_edge) {
+        return None;
+    }
+    if inline && edges.trailing_image {
+        while let Some(mdast::Node::Text(t)) = kept.last_mut() {
+            t.value.truncate(t.value.trim_end().len());
+            edges.last = t.value.chars().next_back();
+            if edges.last.is_some() {
+                break;
+            }
+            kept.pop();
+        }
+    }
+    *children = kept;
+    Some(if inline || matches!(node, mdast::Node::Paragraph(_)) {
+        edges
+    } else {
+        InlineEdges::default()
+    })
 }
 
 /// Parse an HTML string into an html5ever RcDom.

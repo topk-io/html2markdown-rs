@@ -36,7 +36,8 @@ assert_eq!(md, "Hello\n=====\n\nWorld");
 ```
 
 Use `.with_links(false)` to keep link text and formatting without the destination.
-Linked images keep their image URLs.
+Use `.with_images(false)` to omit images and their alt text. Both options are
+independent and enabled by default.
 
 ## What it handles
 

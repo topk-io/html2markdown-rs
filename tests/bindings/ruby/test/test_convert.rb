@@ -146,6 +146,7 @@ class TestErrorHandling < Minitest::Test
     opts = Html2markdownUniffi.default_options
     Html2markdownUniffi::Options.new(
       stringify: stringify,
+      images: opts.images,
       newlines: opts.newlines,
       checked: opts.checked,
       unchecked: opts.unchecked,
