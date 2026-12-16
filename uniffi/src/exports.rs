@@ -81,6 +81,8 @@ pub struct StringifyOptions {
 pub struct Options {
     /// Serializer formatting options.
     pub stringify: StringifyOptions,
+    /// Whether to include images and their alt text.
+    pub images: bool,
     /// Whether to preserve newlines in whitespace normalization.
     pub newlines: bool,
     /// Symbol for checked checkboxes. Pass `None` for the default `"[x]"`.
@@ -124,6 +126,7 @@ pub fn default_options() -> Options {
     let d = html2markdown::Options::default();
     Options {
         stringify: default_stringify_options(),
+        images: d.images,
         newlines: d.newlines,
         checked: d.checked,
         unchecked: d.unchecked,
@@ -222,6 +225,7 @@ fn to_core_stringify_options(
 fn to_core_options(opts: Options) -> Result<html2markdown::Options, OptionsError> {
     Ok(html2markdown::Options {
         stringify: to_core_stringify_options(opts.stringify)?,
+        images: opts.images,
         newlines: opts.newlines,
         checked: opts.checked,
         unchecked: opts.unchecked,

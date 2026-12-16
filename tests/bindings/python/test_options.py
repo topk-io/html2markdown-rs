@@ -35,6 +35,13 @@ def test_default_stringify_options():
     assert opts.table_cell_spaces is False
 
 
+def test_without_images():
+    opts = default_options()
+    assert opts.images is True
+    opts.images = False
+    assert convert_with('<p>See <img src="/a" alt="Photo"> here.</p>', opts) == "See here.\n"
+
+
 def test_without_links():
     opts = default_options()
     assert opts.stringify.links is True

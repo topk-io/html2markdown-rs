@@ -36,6 +36,8 @@ pub use stringify::{HeadingStyle, ListItemIndent, StringifyOptions};
 pub struct Options {
     /// Serializer formatting options.
     pub stringify: StringifyOptions,
+    /// Whether to include images and their alt text.
+    pub images: bool,
     /// Whether to preserve newlines in whitespace normalization.
     pub newlines: bool,
     /// Symbol for checked checkboxes/radio buttons. Default: `"[x]"`.
@@ -52,6 +54,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             stringify: StringifyOptions::default(),
+            images: true,
             newlines: false,
             checked: None,
             unchecked: None,
@@ -221,6 +224,12 @@ impl Options {
         self
     }
 
+    /// Include images (default) or omit them along with their alt text.
+    pub fn with_images(mut self, images: bool) -> Self {
+        self.images = images;
+        self
+    }
+
     /// Set whether to always use resource links (never autolinks).
     pub fn with_resource_link(mut self, resource: bool) -> Self {
         self.stringify.resource_link = resource;
@@ -287,6 +296,7 @@ pub fn convert_with(html: &str, options: &Options) -> String {
 pub fn html_to_mdast(html: &str, options: &Options) -> mdast::Node {
     let transform_options = hast_to_mdast::TransformOptions {
         links: options.stringify.links,
+        images: options.images,
         newlines: options.newlines,
         checked: options.checked.clone(),
         unchecked: options.unchecked.clone(),

@@ -239,3 +239,105 @@ fn without_links_keeps_labels_after_breaks_as_text() {
         "First\n\\# Topic\n1\\. News\n**Title**\n"
     );
 }
+
+#[test]
+fn images_are_enabled_by_default() {
+    let html = r#"<p>See <img src="/photo.jpg" alt="Photo"> here.</p>"#;
+    assert_eq!(convert(html), "See ![Photo](/photo.jpg) here.\n");
+    assert_eq!(
+        convert_with(html, &Options::new().with_images(false)),
+        "See here.\n"
+    );
+}
+
+#[test]
+fn without_images_preserves_link_text_and_drops_empty_wrappers() {
+    let html = r#"<p><a href="/photo"><strong><img src="/a" alt="Photo"></strong></a></p><p>Read <a href="/story"><img src="/b">the story</a>.</p>"#;
+    let opts = Options::new().with_images(false);
+    assert_eq!(convert_with(html, &opts), "Read [the story](/story).\n");
+    assert_eq!(
+        convert_with(html, &opts.with_links(false)),
+        "Read the story.\n"
+    );
+}
+
+#[test]
+fn without_images_preserves_captions_and_table_columns() {
+    let opts = Options::new()
+        .with_images(false)
+        .with_table_pipe_align(false);
+    let html = r#"<figure><img src="data:image/png;base64,abc"><figcaption>Caption</figcaption></figure><table><tr><th>Photo</th><th>Name</th></tr><tr><td><img src="/a"></td><td>June</td></tr></table>"#;
+    assert_eq!(
+        convert_with(html, &opts),
+        "Caption\n\n| Photo | Name |\n| --- | --- |\n|  | June |\n"
+    );
+}
+
+#[test]
+fn without_images_omits_image_inputs_and_video_posters() {
+    let opts = Options::new().with_images(false);
+    let html =
+        r#"<input type="image" src="/a" alt="Send"><video poster="/b" src="/movie">Watch</video>"#;
+    assert_eq!(convert_with(html, &opts), "[Watch](/movie)\n");
+}
+
+#[test]
+fn without_images_preserves_word_boundaries_and_punctuation() {
+    let opts = Options::new().with_images(false);
+    for html in [
+        "<p>First<img>second<img>.</p>",
+        "<p>First<video poster='photo'></video>second.</p>",
+        "<p>First <img> <img> second.</p>",
+        "<p>First<a href='/view'><img></a>second.</p>",
+    ] {
+        assert_eq!(convert_with(html, &opts), "First second.\n");
+    }
+}
+
+#[test]
+fn without_images_drops_links_containing_only_breaks_and_images() {
+    let opts = Options::new().with_images(false);
+    let html = r#"<p>Author <a href="/profile"><br><img src="/avatar"></a> details</p>"#;
+    assert_eq!(convert_with(html, &opts), "Author details\n");
+}
+
+#[test]
+fn without_images_separates_words_across_inline_wrappers() {
+    let opts = Options::new().with_images(false);
+    assert_eq!(
+        convert_with(
+            "<strong><span>Name</span>&nbsp;<img></strong> details",
+            &opts
+        ),
+        "**Name** details\n"
+    );
+    let html = r#"<a href="/1">First</a><img><a href="/2">second</a>"#;
+    assert_eq!(convert_with(html, &opts), "[First](/1) [second](/2)\n");
+    assert_eq!(
+        convert_with(html, &opts.clone().with_links(false)),
+        "First second\n"
+    );
+    assert_eq!(
+        convert_with("<strong>First <img></strong><em><img> second</em>", &opts),
+        "**First** *second*\n"
+    );
+}
+
+#[test]
+fn without_images_separates_paragraphs_inside_formatting() {
+    let opts = Options::new().with_images(false);
+    assert_eq!(
+        convert_with("<h2><p>First</p><p><img> Second</p></h2>", &opts),
+        "## First Second\n"
+    );
+    let html = "<strong><p>First</p><p><img></p><p>second</p></strong>";
+    assert_eq!(convert_with(html, &opts), "**First second**\n");
+    assert_eq!(
+        convert_with("<b>First!</b><img><b>Second</b>", &opts),
+        "**First!** **Second**\n"
+    );
+    assert_eq!(
+        convert_with("<p>First</p><p><img></p><p>second</p>", &opts),
+        "First\n\nsecond\n"
+    );
+}

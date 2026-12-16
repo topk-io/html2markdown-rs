@@ -6,7 +6,7 @@
 
 use markup5ever_rcdom::{Handle, NodeData};
 
-use super::util::{drop_surrounding_breaks, is_whitespace_only};
+use super::util::{drop_surrounding_breaks, is_droppable_edge, is_whitespace_only};
 use super::State;
 use crate::mdast;
 
@@ -1096,7 +1096,7 @@ fn handle_media(state: &mut State, handle: &Handle, tag: &str) -> Vec<mdast::Nod
     };
 
     // If video with poster, create Image wrapped in a Link to the source.
-    if !poster.is_empty() {
+    if !poster.is_empty() && (state.options.images || nodes.iter().all(is_droppable_edge)) {
         let alt = nodes_to_text(&nodes).trim().to_string();
         let image = mdast::Node::Image(mdast::Image {
             url: state.resolve(&poster),
