@@ -110,6 +110,9 @@ fn dispatch_element(state: &mut State, handle: &Handle, tag: &str) -> Vec<mdast:
         | "ruby" | "slot" | "small" | "span" | "sup" | "sub" | "tbody" | "tfoot" | "thead"
         | "time" => {
             let mut nodes = all(state, handle);
+            if matches!(tag, "thead" | "tbody" | "tfoot") {
+                resolve_rowspans(&mut nodes);
+            }
             if let Some(mdast::Node::Text(ref mut t)) = nodes.first_mut() {
                 let trimmed_len = t.value.trim_start_matches([' ', '\t']).len();
                 if trimmed_len == 0 {
@@ -1388,214 +1391,160 @@ fn handle_table(state: &mut State, handle: &Handle) -> Vec<mdast::Node> {
     let old_in_table = state.in_table;
     state.in_table = true;
 
-    let (align, headless) = inspect_table(handle);
     let raw_nodes = all(state, handle);
+    state.in_table = old_in_table;
     let mut rows = to_specific_table_rows(raw_nodes);
 
     // Add an empty header row if headless.
-    if headless {
+    if !has_table_header(handle) {
         rows.insert(
             0,
             mdast::Node::TableRow(mdast::TableRow { children: vec![] }),
         );
     }
 
-    // Ensure all row children are TableCells.
     for row in &mut rows {
         if let mdast::Node::TableRow(tr) = row {
-            let cells = std::mem::take(&mut tr.children);
-            tr.children = to_specific_table_cells(cells);
+            tr.children = to_specific_table_cells(std::mem::take(&mut tr.children));
         }
     }
-
-    // Handle colspan/rowspan expansion.
-    let mut columns = 1usize;
-
-    let row_count = rows.len();
-    for row_index in 0..row_count {
-        if let mdast::Node::TableRow(tr) = &rows[row_index] {
-            let cell_count = tr.children.len();
-            if cell_count > columns {
-                columns = cell_count;
-            }
-        }
-
-        // Process colspan/rowspan for each cell.
-        let cells: Vec<(usize, u32, u32)> = {
-            let tr = if let mdast::Node::TableRow(tr) = &rows[row_index] {
-                tr
-            } else {
-                continue;
-            };
-            tr.children
-                .iter()
-                .enumerate()
-                .filter_map(|(cell_index, cell)| {
-                    if let mdast::Node::TableCell(tc) = cell {
-                        let colspan = tc.colspan.unwrap_or(1);
-                        let rowspan = tc.rowspan.unwrap_or(1);
-                        if colspan > 1 || rowspan > 1 {
-                            Some((cell_index, colspan, rowspan))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                })
-                .collect()
-        };
-
-        for (cell_index, colspan, rowspan) in cells {
-            let end_row = (row_index + rowspan as usize).min(row_count);
-            for (span_offset, row) in rows[row_index..end_row].iter_mut().enumerate() {
-                let other_row_index = row_index + span_offset;
-                let col_start = if other_row_index == row_index {
-                    cell_index + 1
-                } else {
-                    cell_index
-                };
-                let col_end = cell_index + colspan as usize;
-                if col_start < col_end {
-                    let empty_cells: Vec<mdast::Node> = (col_start..col_end)
-                        .map(|_| mdast::Node::TableCell(mdast::TableCell::new(vec![])))
-                        .collect();
-                    if let mdast::Node::TableRow(tr) = row {
-                        let insert_at = col_start.min(tr.children.len());
-                        for (offset, cell) in empty_cells.into_iter().enumerate() {
-                            tr.children.insert(insert_at + offset, cell);
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // Determine final column count.
-    for row in &rows {
-        if let mdast::Node::TableRow(tr) = row {
-            if tr.children.len() > columns {
-                columns = tr.children.len();
-            }
-        }
-    }
-
-    // Pad rows with empty cells and extend align array.
-    for row in &mut rows {
-        if let mdast::Node::TableRow(tr) = row {
-            while tr.children.len() < columns {
-                tr.children
-                    .push(mdast::Node::TableCell(mdast::TableCell::new(vec![])));
-            }
-        }
-    }
-
-    let mut align = align;
-    while align.len() < columns {
-        align.push(None);
-    }
-
-    // Clear colspan/rowspan data from cells (they've been expanded).
-    for row in &mut rows {
-        if let mdast::Node::TableRow(tr) = row {
-            for cell in &mut tr.children {
-                if let mdast::Node::TableCell(tc) = cell {
-                    tc.colspan = None;
-                    tc.rowspan = None;
-                }
-            }
-        }
-    }
-
-    state.in_table = old_in_table;
-
+    let Some(align) = expand_spans(&mut rows) else {
+        return rows.into_iter().filter_map(row_as_paragraph).collect();
+    };
     vec![mdast::Node::Table(mdast::Table {
         align,
         children: rows,
     })]
 }
 
-/// Inspect a <table> element to determine alignment and whether it has a header.
-/// Port of `inspect` in hast-util-to-mdast/lib/handlers/table.js
-fn inspect_table(handle: &Handle) -> (Vec<Option<mdast::AlignKind>>, bool) {
-    let mut align: Vec<Option<mdast::AlignKind>> = vec![None];
-    let mut headless = true;
-    let mut row_index = 0usize;
-    let mut cell_index = 0usize;
-
-    inspect_table_node(
-        handle,
-        handle,
-        &mut align,
-        &mut headless,
-        &mut row_index,
-        &mut cell_index,
-    );
-    (align, headless)
+fn has_table_header(table: &Handle) -> bool {
+    let groups = table.children.borrow();
+    if groups.iter().any(|group| is_tag(group, "thead")) {
+        return true;
+    }
+    for group in groups.iter() {
+        let children = group.children.borrow();
+        if let Some(row) = children.iter().find(|row| is_tag(row, "tr")) {
+            return row.children.borrow().iter().any(|cell| is_tag(cell, "th"));
+        }
+    }
+    false
 }
 
-fn inspect_table_node(
-    root: &Handle,
-    handle: &Handle,
-    align: &mut Vec<Option<mdast::AlignKind>>,
-    headless: &mut bool,
-    row_index: &mut usize,
-    cell_index: &mut usize,
-) {
-    for child in handle.children.borrow().iter() {
-        if let NodeData::Element {
-            ref name,
-            ref attrs,
-            ..
-        } = child.data
-        {
-            let tag = name.local.as_ref();
-
-            // Don't enter nested tables.
-            if tag == "table" {
-                // Check if this is the root table or a nested one.
-                if !std::rc::Rc::ptr_eq(child, root) {
-                    continue;
+// HTML's rowspan=0 covers the rest of the current row group. Resolve it
+// before flattening the groups, and clip positive spans to the same boundary.
+fn resolve_rowspans(nodes: &mut [mdast::Node]) {
+    let mut remaining = 0;
+    for node in nodes.iter_mut().rev() {
+        let mdast::Node::TableRow(row) = node else {
+            continue;
+        };
+        remaining += 1;
+        for cell in &mut row.children {
+            if let mdast::Node::TableCell(tc) = cell {
+                if tc.rowspan.is_some_and(|span| span == 0 || span > remaining) {
+                    tc.rowspan = (remaining > 1).then_some(remaining);
                 }
-            }
-
-            if tag == "th" || tag == "td" {
-                // Update alignment.
-                if *cell_index >= align.len() {
-                    align.resize(*cell_index + 1, None);
-                }
-                if align[*cell_index].is_none() {
-                    let align_val = attrs
-                        .borrow()
-                        .iter()
-                        .find(|a| a.name.local.as_ref() == "align")
-                        .map(|a| a.value.to_string());
-                    align[*cell_index] = match align_val.as_deref() {
-                        Some("left") => Some(mdast::AlignKind::Left),
-                        Some("right") => Some(mdast::AlignKind::Right),
-                        Some("center") => Some(mdast::AlignKind::Center),
-                        _ => None,
-                    };
-                }
-
-                // th in first 2 rows → has header.
-                if *headless && *row_index < 2 && tag == "th" {
-                    *headless = false;
-                }
-
-                *cell_index += 1;
-            } else if tag == "thead" {
-                *headless = false;
-                inspect_table_node(root, child, align, headless, row_index, cell_index);
-            } else if tag == "tr" {
-                *row_index += 1;
-                *cell_index = 0;
-                inspect_table_node(root, child, align, headless, row_index, cell_index);
-            } else {
-                inspect_table_node(root, child, align, headless, row_index, cell_index);
             }
         }
     }
+}
+
+// Limit synthetic cells, including rectangular padding. A single wide
+// colspan otherwise multiplies the size of every row in the table.
+const MAX_EXTRA_CELLS: usize = 16_384;
+
+fn expand_spans(rows: &mut [mdast::Node]) -> Option<Vec<Option<mdast::AlignKind>>> {
+    let source_cells: usize = rows
+        .iter()
+        .filter_map(mdast::Node::children)
+        .map(<[_]>::len)
+        .sum();
+    let max_columns = source_cells.saturating_add(MAX_EXTRA_CELLS) / rows.len().max(1);
+    if max_columns == 0 {
+        return None;
+    }
+    let mut starts = Vec::with_capacity(source_cells);
+    let mut occupied_until = Vec::new();
+    let mut columns = 1;
+
+    // Plan positions before allocating placeholders so the fallback still
+    // has the original rows, even if the last cell exceeds the budget.
+    for (row_index, row) in rows.iter().enumerate() {
+        let mdast::Node::TableRow(tr) = row else {
+            continue;
+        };
+        let mut column = 0;
+        for cell in &tr.children {
+            let mdast::Node::TableCell(tc) = cell else {
+                unreachable!()
+            };
+            while occupied_until
+                .get(column)
+                .is_some_and(|&end| end > row_index)
+            {
+                column += 1;
+            }
+            starts.push(column);
+            let end = column + tc.colspan.unwrap_or(1) as usize;
+            if end > max_columns {
+                return None;
+            }
+            if let Some(height) = tc.rowspan {
+                if occupied_until.len() < end {
+                    occupied_until.resize(end, 0);
+                }
+                occupied_until[column..end].fill(row_index.saturating_add(height as usize));
+            }
+            column = end;
+        }
+        columns = columns.max(column);
+    }
+
+    let mut align = vec![None; columns];
+    let mut starts = starts.into_iter();
+    let empty_cell = || mdast::Node::TableCell(mdast::TableCell::new(vec![]));
+    for row in rows {
+        let mdast::Node::TableRow(tr) = row else {
+            continue;
+        };
+        let cells = std::mem::replace(&mut tr.children, Vec::with_capacity(columns));
+        for (mut cell, start) in cells.into_iter().zip(&mut starts) {
+            let mdast::Node::TableCell(tc) = &mut cell else {
+                unreachable!()
+            };
+            tc.colspan = None;
+            tc.rowspan = None;
+            align[start] = align[start].or(tc.align.take());
+            tr.children.resize_with(start, empty_cell);
+            tr.children.push(cell);
+        }
+        tr.children.resize_with(columns, empty_cell);
+    }
+    Some(align)
+}
+
+// Preserve cell contents and inline formatting without inventing a grid.
+fn row_as_paragraph(row: mdast::Node) -> Option<mdast::Node> {
+    let mdast::Node::TableRow(row) = row else {
+        return None;
+    };
+    let mut children = Vec::new();
+    for cell in row.children {
+        let mdast::Node::TableCell(tc) = cell else {
+            continue;
+        };
+        if tc.children.is_empty() {
+            continue;
+        }
+        if !children.is_empty() {
+            children.push(mdast::Node::Text(mdast::Text {
+                value: " | ".into(),
+            }));
+        }
+        children.extend(tc.children);
+    }
+    (!children.is_empty()).then_some(mdast::Node::Paragraph(mdast::Paragraph { children }))
 }
 
 /// The HTML spec's `colspan` limit; spans expand into empty cells.
@@ -1606,7 +1555,7 @@ const MAX_COLSPAN: u32 = 1_000;
 fn handle_table_cell(state: &mut State, handle: &Handle) -> Vec<mdast::Node> {
     let children = all(state, handle);
     let colspan = get_attr(handle, "colspan")
-        .and_then(|s| s.parse::<u32>().ok())
+        .and_then(|s| s.trim().parse::<u32>().ok())
         .filter(|&n| n > 1)
         .map(|n| {
             if n > MAX_COLSPAN {
@@ -1616,13 +1565,20 @@ fn handle_table_cell(state: &mut State, handle: &Handle) -> Vec<mdast::Node> {
             n.min(MAX_COLSPAN)
         });
     let rowspan = get_attr(handle, "rowspan")
-        .and_then(|s| s.parse::<u32>().ok())
-        .filter(|&n| n > 1);
+        .and_then(|s| s.trim().parse::<u32>().ok())
+        .filter(|&n| n != 1);
+    let align = match get_attr(handle, "align").as_deref() {
+        Some("left") => Some(mdast::AlignKind::Left),
+        Some("right") => Some(mdast::AlignKind::Right),
+        Some("center") => Some(mdast::AlignKind::Center),
+        _ => None,
+    };
 
     vec![mdast::Node::TableCell(mdast::TableCell {
         children,
         colspan,
         rowspan,
+        align,
     })]
 }
 

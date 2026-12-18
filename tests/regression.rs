@@ -344,3 +344,98 @@ fn huge_colspan_is_clamped() {
         "1,000 spanned columns plus one: {header:?}"
     );
 }
+
+#[test]
+fn consecutive_colspans_keep_values_under_their_headers() {
+    let html = r#"<table>
+        <tr><th colspan="2">2024</th><th colspan="2">2023</th><th>2022</th></tr>
+        <tr><td>$</td><td>12</td><td>$</td><td>10</td><td>8</td></tr>
+    </table>"#;
+    let md = html2markdown::convert_with(
+        html,
+        &html2markdown::Options::new().with_table_pipe_align(false),
+    );
+    assert_eq!(
+        md,
+        "| 2024 |  | 2023 |  | 2022 |\n| --- | --- | --- | --- | --- |\n| $ | 12 | $ | 10 | 8 |\n"
+    );
+}
+
+#[test]
+fn rowspans_reserve_expanded_columns_across_rows() {
+    let html = r#"<table>
+        <tr><th colspan="2">A</th><th colspan="2" rowspan="2">B</th><th>C</th></tr>
+        <tr><td colspan="2">D</td><td rowspan="2">E</td></tr>
+        <tr><td colspan="2">F</td><td colspan="2">G</td><td>H</td></tr>
+    </table>"#;
+    let md = html2markdown::convert_with(
+        html,
+        &html2markdown::Options::new().with_table_pipe_align(false),
+    );
+    assert_eq!(md, "| A |  | B |  | C |  |\n| --- | --- | --- | --- | --- | --- |\n| D |  |  |  | E |  |\n| F |  | G |  |  | H |\n");
+}
+
+#[test]
+fn zero_rowspan_ends_at_the_row_group_boundary() {
+    let html = r#"<table>
+        <thead><tr><th rowspan="5">Item</th><th>Value</th></tr></thead>
+        <tbody><tr><td rowspan="0">Sales</td><td>12</td></tr>
+        <tr><td>10</td></tr></tbody>
+        <tbody><tr><td>Cost</td><td>9</td></tr></tbody>
+    </table>"#;
+    let md = html2markdown::convert_with(
+        html,
+        &html2markdown::Options::new().with_table_pipe_align(false),
+    );
+    assert_eq!(
+        md,
+        "| Item | Value |\n| --- | --- |\n| Sales | 12 |\n|  | 10 |\n| Cost | 9 |\n"
+    );
+}
+
+#[test]
+fn align_uses_the_column_after_spans() {
+    let html = r#"<table>
+        <tr><th colspan="2" rowspan="2">A</th><th align="right">B</th></tr>
+        <tr><td>1</td><td align="center">2</td></tr>
+    </table>"#;
+    let md = html2markdown::convert_with(
+        html,
+        &html2markdown::Options::new().with_table_pipe_align(false),
+    );
+    assert_eq!(
+        md,
+        "| A |  | B |  |\n| --- | --- | ---: | :---: |\n|  |  | 1 | 2 |\n"
+    );
+}
+
+#[test]
+fn oversized_grid_falls_back_to_rows_without_losing_content() {
+    let data = "<tr><td>one</td><td>two</td></tr>".repeat(100);
+    let html = format!(
+        r#"<table><tr><th colspan="1000">First</th><th>Second</th></tr>{data}
+        <tr><td><strong>Last</strong></td><td><a href="/detail">link</a></td></tr></table>"#
+    );
+    for align in [true, false] {
+        let md = html2markdown::convert_with(
+            &html,
+            &html2markdown::Options::new().with_table_pipe_align(align),
+        );
+        assert!(md.len() < 2_000, "rendered {} bytes", md.len());
+        assert!(md.starts_with("First | Second\n"));
+        assert_eq!(md.matches("one | two").count(), 100);
+        assert!(md.ends_with("**Last** | [link](/detail)\n"));
+    }
+}
+
+#[test]
+fn one_long_cell_does_not_pad_every_row() {
+    let data = "<tr><td>x</td><td>y</td></tr>".repeat(100);
+    let value = "x".repeat(4_000);
+    let md = html2markdown::convert(&format!(
+        "<table><tr><th>{value}</th><th>Y</th></tr>{data}</table>"
+    ));
+    assert!(md.contains(&value));
+    assert_eq!(md.matches("| x | y |").count(), 100);
+    assert!(md.len() < 6_000);
+}

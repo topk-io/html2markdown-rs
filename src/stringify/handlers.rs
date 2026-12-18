@@ -725,7 +725,8 @@ fn handle_table(state: &mut State, node: &mdast::Table) -> String {
 
     // Column widths, at least the delimiter cell's. 0 (no padding) without pipe alignment.
     let col_count = rows.iter().map(|r| r.len()).max().unwrap_or(0);
-    let align_pipes = state.options.table_pipe_align;
+    let mut align_pipes = state.options.table_pipe_align;
+    let mut content_width = 0usize;
     let mut col_widths: Vec<usize> = (0..col_count)
         .map(|i| match align_pipes {
             true => 1 + alignment_colons(node.align.get(i).copied().flatten()),
@@ -737,8 +738,23 @@ fn handle_table(state: &mut State, node: &mdast::Table) -> String {
             if i < col_count {
                 // Measures escaped string length — sequences like \| count as 2 chars
                 // but render as 1. Matches JS reference behavior; parsers ignore extra padding.
-                col_widths[i] = col_widths[i].max(cell.chars().count());
+                let width = cell.chars().count();
+                col_widths[i] = col_widths[i].max(width);
+                content_width += width;
             }
+        }
+    }
+
+    // One long value should not add its entire width to every other row.
+    const MAX_PADDING: usize = 65_536;
+    if align_pipes {
+        let padded = col_widths
+            .iter()
+            .sum::<usize>()
+            .saturating_mul(rows.len() + 1);
+        if padded.saturating_sub(content_width) > MAX_PADDING {
+            align_pipes = false;
+            col_widths.fill(0);
         }
     }
 
