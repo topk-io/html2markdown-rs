@@ -202,6 +202,8 @@ pub struct TableCell {
     pub(crate) colspan: Option<u32>,
     /// Row span (from HTML rowspan attribute); used during transformation, not serialization.
     pub(crate) rowspan: Option<u32>,
+    /// Applied once the cell's physical column is known.
+    pub(crate) align: Option<AlignKind>,
 }
 
 impl TableCell {
@@ -211,6 +213,7 @@ impl TableCell {
             children,
             colspan: None,
             rowspan: None,
+            align: None,
         }
     }
 }
